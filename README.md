@@ -266,7 +266,7 @@ streamlit run app.py
 
 ## 🌐 Live Demo
 
-> 🔗 **[AI Interview Preparation Assistant — Live Demo](https://indumini186-interview-agent.streamlit.app/)**
+> 🔗 **[AI Interview Preparation Assistant — Live Demo](https://interviewagent-g93odkwv5wvnvohdfupdyz.streamlit.app/)**
 
 *(Deployed on Streamlit Community Cloud)*
 
