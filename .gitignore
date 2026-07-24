@@ -1,0 +1,25 @@
+# Virtual environments
+venv/
+venv_old/
+env/
+.env
+
+# Python caching
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Streamlit specific
+.streamlit/
+config.toml
+credentials.toml
+
+# Vector database indices / local RAG cache
+assets/faiss_index/
+assets/chroma_db/
+assets/sample_resume.pdf
+
+# OS specific files
+Thumbs.db
+.DS_Store
