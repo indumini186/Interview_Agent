@@ -17,6 +17,19 @@ OPENROUTER_MODELS = [
     "qwen/qwen-2.5-72b-instruct"
 ]
 
+def _get_key(key_name: str) -> str:
+    """Retrieve API key from OS environment or Streamlit secrets without exposing it."""
+    val = os.getenv(key_name, "")
+    if val:
+        return val
+    try:
+        import streamlit as st
+        if hasattr(st, "secrets") and key_name in st.secrets:
+            return st.secrets[key_name]
+    except Exception:
+        pass
+    return ""
+
 def get_llm(
     provider: str = "Groq",
     api_key: Optional[str] = None,
@@ -37,7 +50,7 @@ def get_llm(
     
     if provider_name == "OpenRouter":
         from langchain_openai import ChatOpenAI
-        effective_key = api_key or os.getenv("OPENROUTER_API_KEY") or os.getenv("GROQ_API_KEY")
+        effective_key = api_key or _get_key("OPENROUTER_API_KEY") or _get_key("GROQ_API_KEY")
         if not effective_key:
             raise ValueError("OpenRouter API Key missing! Please enter your OpenRouter API Key in sidebar.")
         effective_model = model_name or os.getenv("OPENROUTER_MODEL_NAME") or "deepseek/deepseek-chat"
@@ -54,7 +67,7 @@ def get_llm(
 
     elif provider_name == "Google Gemini":
         from langchain_google_genai import ChatGoogleGenerativeAI
-        effective_key = api_key or os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+        effective_key = api_key or _get_key("GEMINI_API_KEY") or _get_key("GOOGLE_API_KEY")
         if not effective_key:
             raise ValueError("Google Gemini API Key missing! Please enter your Gemini API Key in sidebar.")
         effective_model = model_name or os.getenv("GEMINI_MODEL_NAME") or "gemini-1.5-flash"
@@ -66,7 +79,7 @@ def get_llm(
 
     elif provider_name == "OpenAI":
         from langchain_openai import ChatOpenAI
-        effective_key = api_key or os.getenv("OPENAI_API_KEY")
+        effective_key = api_key or _get_key("OPENAI_API_KEY")
         if not effective_key:
             raise ValueError("OpenAI API Key missing! Please enter your OpenAI API Key in sidebar.")
         effective_model = model_name or os.getenv("OPENAI_MODEL_NAME") or "gpt-4o-mini"
@@ -87,7 +100,7 @@ def get_llm(
     else:
         # Default Provider: Groq
         from langchain_groq import ChatGroq
-        effective_key = api_key or os.getenv("GROQ_API_KEY") or GROQ_API_KEY
+        effective_key = api_key or _get_key("GROQ_API_KEY") or GROQ_API_KEY
         if not effective_key:
             raise ValueError("Groq API key missing! Please set GROQ_API_KEY in environment or sidebar.")
         effective_model = model_name or os.getenv("GROQ_MODEL_NAME") or DEFAULT_GROQ_MODEL

@@ -11,7 +11,8 @@ __pycache__/
 *.pyd
 
 # Streamlit specific
-.streamlit/
+.streamlit/secrets.toml
+!.streamlit/secrets.toml.example
 config.toml
 credentials.toml
 

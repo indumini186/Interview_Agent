@@ -124,9 +124,18 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
+def get_secret_or_env_key(key_name: str) -> str:
+    """Safely check Streamlit secrets and OS environment variables."""
+    try:
+        if hasattr(st, "secrets") and key_name in st.secrets:
+            return st.secrets[key_name]
+    except Exception:
+        pass
+    return os.getenv(key_name, "")
+
 # --- SESSION STATE INITIALIZATION ---
 if "api_key" not in st.session_state:
-    st.session_state.api_key = os.getenv("GROQ_API_KEY", "")
+    st.session_state.api_key = ""
 
 if "candidate_profile" not in st.session_state:
     st.session_state.candidate_profile = None
@@ -210,16 +219,12 @@ with st.sidebar:
         api_help = "Enter your Groq key (starts with gsk_)"
         env_var = "GROQ_API_KEY"
 
-    key_input = st.text_input(
-        api_label,
-        value=st.session_state.get("api_key", ""),
-        type="password" if selected_provider != "Ollama (Local)" else "default",
-        help=api_help
-    )
-    if key_input:
-        st.session_state.api_key = key_input
-        os.environ[env_var] = key_input
-        os.environ["GROQ_API_KEY"] = key_input
+    secret_key = get_secret_or_env_key(env_var) if env_var != "OLLAMA_MODEL" else ""
+    if secret_key:
+        st.session_state.api_key = secret_key
+        os.environ[env_var] = secret_key
+    else:
+        st.session_state.api_key = ""
     
     st.divider()
     
@@ -265,8 +270,8 @@ with st.sidebar:
 
 # --- ACTION LOGIC FOR START PIPELINE ---
 if start_pipeline:
-    if not st.session_state.api_key:
-        st.error("Please enter a valid Groq API key in the sidebar before proceeding!")
+    if not st.session_state.api_key and selected_provider != "Ollama (Local)":
+        st.error(f"API key for '{selected_provider}' not found in server secrets (.streamlit/secrets.toml) or environment variables!")
     elif not st.session_state.resume_text.strip():
         st.error("Please upload a resume or click 'Load Sample Resume' to continue!")
     else:
@@ -456,8 +461,8 @@ with tabs[1]:
         st.divider()
 
         if st.button("📊 Submit Answers & Generate Evaluation", type="primary", use_container_width=True):
-            if not st.session_state.api_key:
-                st.error("Groq API key required in sidebar!")
+            if not st.session_state.api_key and selected_provider != "Ollama (Local)":
+                st.error(f"API key for '{selected_provider}' not found in server secrets (.streamlit/secrets.toml) or environment variables!")
             else:
                 with st.spinner("🤖 Agentic AI workflow running (Answer Evaluator + Learning Coach)..."):
                     try:
