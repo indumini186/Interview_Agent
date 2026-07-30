@@ -137,6 +137,9 @@ def get_secret_or_env_key(key_name: str) -> str:
 if "api_key" not in st.session_state:
     st.session_state.api_key = ""
 
+if "api_key_input" not in st.session_state:
+    st.session_state.api_key_input = ""
+
 if "candidate_profile" not in st.session_state:
     st.session_state.candidate_profile = None
 
@@ -219,12 +222,34 @@ with st.sidebar:
         api_help = "Enter your Groq key (starts with gsk_)"
         env_var = "GROQ_API_KEY"
 
-    secret_key = get_secret_or_env_key(env_var) if env_var != "OLLAMA_MODEL" else ""
-    if secret_key:
-        st.session_state.api_key = secret_key
-        os.environ[env_var] = secret_key
+    # API Key Input — prominent section with status indicator
+    st.markdown("#### 🔑 API Key")
+    key_input = st.text_input(
+        api_label,
+        value=st.session_state.get("api_key_input", ""),
+        type="password" if selected_provider != "Ollama (Local)" else "default",
+        help=api_help,
+        placeholder=api_help,
+        key="api_key_field"
+    )
+    st.session_state.api_key_input = key_input
+
+    if key_input:
+        # User entered a key manually — use it
+        st.session_state.api_key = key_input
+        os.environ[env_var] = key_input
+        st.success(f"✅ {selected_provider} key connected", icon="🔑")
     else:
-        st.session_state.api_key = ""
+        # Fallback: silently check secrets.toml / environment variables
+        secret_key = get_secret_or_env_key(env_var) if env_var != "OLLAMA_MODEL" else ""
+        if secret_key:
+            st.session_state.api_key = secret_key
+            os.environ[env_var] = secret_key
+            st.success(f"✅ {selected_provider} key loaded from secrets", icon="🔑")
+        else:
+            st.session_state.api_key = ""
+            if selected_provider != "Ollama (Local)":
+                st.warning(f"⚠️ Enter your {selected_provider} API key above to use the app", icon="🔑")
     
     st.divider()
     
