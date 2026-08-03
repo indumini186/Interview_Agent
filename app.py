@@ -25,6 +25,7 @@ from agents.resume_agent import analyze_resume
 from agents.question_agent import generate_interview_questions
 from agents.evaluation_agent import evaluate_answers
 from agents.learning_agent import generate_learning_roadmap
+from agents.chatbot_agent import generate_chatbot_response
 from agents.workflow import build_interview_agent_graph
 
 # --- STREAMLIT PAGE CONFIG ---
@@ -157,6 +158,9 @@ if "evaluation_results" not in st.session_state:
 
 if "learning_roadmap" not in st.session_state:
     st.session_state.learning_roadmap = None
+
+if "chat_messages" not in st.session_state:
+    st.session_state.chat_messages = []
 
 if "vector_store_manager" not in st.session_state:
     st.session_state.vector_store_manager = VectorStoreManager(backend="faiss")
@@ -293,8 +297,9 @@ st.caption(f"Role: **{selected_role}** | Level: **{selected_experience}** | Diff
 
 tabs = st.tabs([
     "📊 Dashboard",
-    "🎯 Interview Session",
-    "📈 Feedback & Evaluation",
+    "💬 Live AI Interviewer (RAG Chat)",
+    "🎯 Question Bank & Evaluation",
+    "📈 Feedback & Metrics",
     "🎓 Learning Coach",
     "📚 Knowledge Base"
 ])
@@ -375,9 +380,77 @@ with tabs[0]:
         st.info("💡 Please click **'🚀 Analyze & Generate Questions'** in the sidebar to run the Resume Analyzer Agent.")
 
 # ==========================================
-# TAB 2: INTERVIEW SESSION
+# TAB 2: LIVE RAG AI INTERVIEWER CHATBOT
 # ==========================================
 with tabs[1]:
+    st.header("💬 Live Interactive RAG AI Interviewer")
+    st.caption(f"Real-time interview chat grounded in your candidate profile & Knowledge Base RAG context ({selected_role} | {selected_experience}).")
+
+    col_chat_hdr, col_chat_reset = st.columns([4, 1])
+    with col_chat_reset:
+        if st.button("🔄 Reset Chat", use_container_width=True):
+            st.session_state.chat_messages = []
+            st.rerun()
+
+    # Initial Welcome Message if history empty
+    if not st.session_state.chat_messages:
+        prof_name = st.session_state.candidate_profile.get("name", "Candidate") if st.session_state.candidate_profile else "Candidate"
+        welcome_text = (
+            f"Hello {prof_name}! I am your AI Interviewer today for the position of **{selected_role}** ({selected_experience} level).\n\n"
+            f"Let me start our conversation: **Could you introduce yourself, highlight your core technical strengths, and explain why you're interested in the {selected_role} role?**"
+        )
+        st.session_state.chat_messages.append({"role": "assistant", "content": welcome_text})
+
+    # Render Chat History
+    for msg in st.session_state.chat_messages:
+        with st.chat_message(msg["role"]):
+            st.markdown(msg["content"])
+            if "rag_context" in msg and msg["rag_context"]:
+                with st.expander("📚 Grounded RAG Knowledge Context"):
+                    st.caption(msg["rag_context"])
+                    if "rag_sources" in msg and msg["rag_sources"]:
+                        st.write("Sources:", ", ".join(msg["rag_sources"]))
+
+    # User Chat Input
+    if user_prompt := st.chat_input("Type your answer to the interviewer..."):
+        # Display User Message
+        st.session_state.chat_messages.append({"role": "user", "content": user_prompt})
+        with st.chat_message("user"):
+            st.markdown(user_prompt)
+
+        # Generate Assistant Response with RAG
+        with st.chat_message("assistant"):
+            with st.spinner("🤖 AI Interviewer evaluating response & searching Knowledge Base..."):
+                res = generate_chatbot_response(
+                    chat_history=st.session_state.chat_messages,
+                    candidate_profile=st.session_state.candidate_profile or {},
+                    job_role=selected_role,
+                    experience_level=selected_experience,
+                    vector_store_manager=st.session_state.vector_store_manager,
+                    api_key=st.session_state.api_key
+                )
+                assistant_reply = res.get("response", "Thank you! Let's proceed to the next question.")
+                st.markdown(assistant_reply)
+
+                rag_ctx = res.get("rag_context", "")
+                rag_srcs = res.get("rag_sources", [])
+                if rag_ctx:
+                    with st.expander("📚 Grounded RAG Knowledge Context"):
+                        st.caption(rag_ctx)
+                        if rag_srcs:
+                            st.write("Sources:", ", ".join(rag_srcs))
+
+                st.session_state.chat_messages.append({
+                    "role": "assistant",
+                    "content": assistant_reply,
+                    "rag_context": rag_ctx,
+                    "rag_sources": rag_srcs
+                })
+
+# ==========================================
+# TAB 3: QUESTION BANK & BATCH EVALUATION
+# ==========================================
+with tabs[2]:
     st.header("Interactive Interview Questions")
 
     if not st.session_state.questions:
