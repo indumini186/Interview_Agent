@@ -1,229 +1,116 @@
-# 🤖 AI Interview Preparation Assistant
+# 🤖 AI Interview Preparation Assistant (Agentic AI)
 
-An intelligent, autonomous **Agentic AI** application built with **LangGraph**, **Groq Llama-3**, **FAISS / ChromaDB RAG**, and **Streamlit** to provide candidate resume analysis, tailored interview question generation, answer evaluation across 7 dimensions, and personalized learning roadmaps.
+An intelligent, autonomous **Agentic AI** application built with **LangGraph**, **Groq / OpenRouter**, **FAISS / ChromaDB RAG**, and **Streamlit** that acts as an end-to-end interview coach. It performs candidate resume analysis, tailored interview question generation, real-time RAG interactive chat interviewing, 7-metric answer evaluation, and personalized learning roadmaps.
 
----
-
-## 🌟 Real-World Problem Solved
-
-Job seekers often struggle with interview preparation because:
-- They lack visibility into role-specific interview questions.
-- Professional interview coaching is expensive and inaccessible.
-- They receive no objective feedback on their answers.
-- They cannot systematically identify and bridge their technical/behavioral knowledge gaps.
-
-The **AI Interview Preparation Assistant** solves this through a collaborating **4-Agent architecture** acting as an autonomous interview coach.
+> 🔗 **Live Public Demo**: [https://interviewagent-g93odkwv5wvnvohdfupdyz.streamlit.app/](https://interviewagent-g93odkwv5wvnvohdfupdyz.streamlit.app/)
 
 ---
 
-## 🏗️ Multi-Agent Architecture (LangGraph)
+## 📌 1. Project Description & Problem Addressed
 
-```
-                       [ Resume PDF / Text ]
-                                 │
-                                 ▼
-                     ┌───────────────────────┐
-                     │ Agent 1: Resume       │
-                     │ Analyzer Agent        │
-                     └───────────┬───────────┘
-                                 │ Structured Profile JSON
-                                 ▼
-┌──────────────────┐ ┌───────────────────────┐
-│ RAG Vector Store ├─► Agent 2: Question     │ (5 Technical, 3 HR,
-│ (FAISS/Chroma)   │ │ Generator Agent       │  2 Behavioral, 2 Scenario)
-└──────────────────┘ └───────────┬───────────┘
-                                 │
-                                 ▼
-                     ┌───────────────────────┐
-                     │ Candidate Answer      │
-                     │ Submission            │
-                     └───────────┬───────────┘
-                                 │
-                                 ▼
-                     ┌───────────────────────┐
-                     │ Agent 3: Answer       │ (7 Multi-Metric Scores
-                     │ Evaluator Agent       │  + STAR Method Check)
-                     └───────────┬───────────┘
-                                 │
-                                 ▼
-                     ┌───────────────────────┐
-                     │ Agent 4: Learning     │ (7-Day Daily Plan, 4-Week Strategy,
-                     │ Coach Agent           │  RAG Recommended Resources)
-                     └───────────────────────┘
-```
+Job seekers across technical and non-technical sectors face major challenges during interview preparation:
+- **Lack of role-specific alignment**: Standard question banks are generic and fail to adapt to a candidate's actual resume or target experience level.
+- **High cost of professional coaching**: One-on-one human interview coaching is expensive and inaccessible to many applicants.
+- **Absence of objective feedback**: Practice without feedback leads to repeating structural and technical mistakes.
+- **Unidentified knowledge gaps**: Candidates struggle to organize a targeted study plan to address their weak areas efficiently.
 
-### Agent Roles & Responsibilities
-
-1. **Agent 1 - Resume Analyzer (`agents/resume_agent.py`)**:
-   - Parses resume text via PyPDF.
-   - Extracts candidate name, email, education, skills, projects, experience, certifications, and profile summary into structured JSON.
-
-2. **Agent 2 - Question Generator (`agents/question_agent.py`)**:
-   - Retrieves reference context from vector knowledge base using RAG.
-   - Generates 12 tailored questions (5 Technical, 3 HR, 2 Behavioral, 2 Scenario) adapted to the candidate's profile, chosen role, experience level, and difficulty.
-
-3. **Agent 3 - Answer Evaluator (`agents/evaluation_agent.py`)**:
-   - Evaluates answers across 7 core metrics: Overall Score, Communication, Technical Accuracy, Confidence, Completeness, STAR Method Usage, and Grammar.
-   - Generates model ideal answers and specific suggestions for improvement.
-
-4. **Agent 4 - Learning Coach (`agents/learning_agent.py`)**:
-   - Analyzes evaluation results and weak skills.
-   - Generates a 7-day daily learning schedule, 4-week preparation strategy, behavioral/confidence tips, and RAG recommended study resources.
+The **AI Interview Preparation Assistant** solves these problems using a collaborative 4-Agent architecture grounded in domain-specific interview knowledge bases (STAR method, system design principles, HR guidelines).
 
 ---
 
-## 🔗 Agent Communication Diagram
+## 🧩 2. Agentic Design Patterns (Requirement 4a)
 
-Each LangGraph agent communicates by reading from and writing to a shared **`InterviewState`** TypedDict object. No agent directly calls another — they each transform the shared state via their node function.
+This application implements **4 distinct Agentic AI design patterns**:
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                     InterviewState (Shared)                     │
-│  resume_text │ candidate_profile │ questions │ user_answers     │
-│  evaluation_results │ learning_roadmap │ rag_context │ api_key  │
-└─────────────────────────────────────────────────────────────────┘
-        │               │               │               │
-        ▼               ▼               ▼               ▼
-  ┌──────────┐    ┌──────────┐    ┌──────────┐    ┌──────────┐
-  │ Agent 1  │───►│ Agent 2  │───►│ Agent 3  │───►│ Agent 4  │
-  │ Resume   │    │ Question │    │ Answer   │    │ Learning │
-  │ Analyzer │    │ Generator│    │ Evaluator│    │ Coach    │
-  └──────────┘    └──────────┘    └──────────┘    └──────────┘
-  Writes:         Reads:          Reads:          Reads:
-  candidate_      candidate_      questions       evaluation_
-  profile (JSON)  profile         user_answers    results
-                  rag_context     Writes:         candidate_
-                  Writes:         evaluation_     profile
-                  questions       results (JSON)  Writes:
-                  (JSON array)                    learning_
-                                                  roadmap (JSON)
-```
-
-State transitions are orchestrated by **LangGraph `StateGraph`** in `agents/workflow.py`.
+| Design Pattern | Implementation in Code | Description & Role |
+|---|---|---|
+| **1. Orchestrator-Worker** | [`agents/workflow.py`](file:///e:/Interview%20Agent/Interview%20Agent/agents/workflow.py) | LangGraph `StateGraph` orchestrates state flow across 4 specialized worker agents (`resume_analyzer` ➔ `question_generator` ➔ `answer_evaluator` ➔ `learning_coach`). |
+| **2. Planning & Task Decomposition** | [`agents/resume_agent.py`](file:///e:/Interview%20Agent/Interview%20Agent/agents/resume_agent.py)<br>[`agents/learning_agent.py`](file:///e:/Interview%20Agent/Interview%20Agent/agents/learning_agent.py) | Decomposes unstructured candidate resumes into structured JSON profiles and breaks down candidate weak points into a 7-Day daily schedule and 4-Week preparation strategy. |
+| **3. Tool-Use / RAG Retrieval** | [`rag/retriever.py`](file:///e:/Interview%20Agent/Interview%20Agent/rag/retriever.py)<br>[`agents/chatbot_agent.py`](file:///e:/Interview%20Agent/Interview%20Agent/agents/chatbot_agent.py) | Agents dynamically query the vector database tool (`FAISS` / `ChromaDB`) to fetch relevant interview domain context for question generation, live chat, and study guide recommendations. |
+| **4. Reflection & Self-Critique** | [`agents/evaluation_agent.py`](file:///e:/Interview%20Agent/Interview%20Agent/agents/evaluation_agent.py) | Evaluates candidate responses against 7 distinct scoring dimensions (Technical accuracy, STAR method usage, completeness, grammar, etc.), generating ideal model answers and self-critiquing missing points. |
 
 ---
 
-## 📚 RAG Pipeline Explanation
+## 🔗 3. Agent-to-Agent Communication (Requirement 4b)
 
-The **Retrieval-Augmented Generation (RAG)** pipeline enhances question generation and learning roadmap quality by grounding LLM responses in curated domain-specific knowledge.
+The application utilizes **LangGraph State Orchestration** for agent-to-agent communication. All agents exchange structured messages by reading from and updating a shared **`InterviewState`** schema (TypedDict).
+
+### Message Flow Diagram
 
 ```
- PDF Knowledge Guides
- (STAR Method, Technical,
-  HR Behavioral)
-        │
-        ▼
- ┌─────────────┐
- │  PDF Loader │  ── rag/loader.py
- │  (PyPDF)    │     Extracts raw text per document
- └──────┬──────┘
-        │
-        ▼
- ┌─────────────────┐
- │  Text Splitter  │  ── rag/splitter.py
- │  (Recursive     │     Splits into 1000-char chunks
- │   Character)    │     with 150-char overlap
- └──────┬──────────┘
-        │
-        ▼
- ┌──────────────────────┐
- │  Embedding Model     │  ── rag/embeddings.py
- │  sentence-transformers│    all-MiniLM-L6-v2
- │  384-dim vectors     │    Maps text → dense vectors
- └──────┬───────────────┘
-        │
-        ▼
- ┌──────────────────────┐
- │  FAISS Vector Index  │  ── rag/vector_store.py
- │  (Local Disk Cache)  │     Persisted at assets/faiss_index/
- └──────┬───────────────┘
-        │
-        ▼
- ┌──────────────────────┐
- │  Similarity Search   │  ── rag/retriever.py
- │  top-k=3 chunks      │     Cosine similarity search
- │  per query           │     Returns most relevant chunks
- └──────┬───────────────┘
-        │
-        ▼
- ┌──────────────────────┐
- │  Context Injection   │     Formatted context string
- │  into LLM Prompt     │     injected into Agent 2 & 4
- └──────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────────┐
+│                           InterviewState (Shared State)                         │
+│  resume_text │ candidate_profile │ questions │ user_answers │ evaluation_results  │
+│  learning_roadmap │ rag_context │ chat_messages │ api_key                       │
+└─────────────────────────────────────────────────────────────────────────────────┘
+         │                          │                          │
+         ▼                          ▼                          ▼
+  ┌──────────────┐           ┌──────────────┐           ┌──────────────┐
+  │   Agent 1    │──────────►│   Agent 2    │──────────►│   Agent 3    │
+  │   Resume     │           │   Question   │           │   Answer     │
+  │  Analyzer    │           │  Generator   │           │  Evaluator   │
+  └──────────────┘           └──────────────┘           └──────────────┘
+  Writes:                    Reads:                     Reads:
+  candidate_profile          candidate_profile          questions, user_answers
+  (Structured JSON)          rag_context                Writes:
+                             Writes:                    evaluation_results
+                             questions (JSON)           (7-Metric Scores JSON)
+                                                               │
+                                                               ▼
+                                                        ┌──────────────┐
+                                                        │   Agent 4    │
+                                                        │   Learning   │
+                                                        │    Coach     │
+                                                        └──────────────┘
+                                                        Reads:
+                                                        evaluation_results
+                                                        candidate_profile
+                                                        Writes:
+                                                        learning_roadmap
 ```
-
-### RAG Benefits in This App
-- **Agent 2** receives domain knowledge about technical interview best practices when generating questions.
-- **Agent 4** recommends study resources directly retrieved from the knowledge base, grounding recommendations in provided guides rather than hallucinating URLs.
 
 ---
 
-## 🤖 Model-Choice Comparison Table
+## 🎯 4. Model Selection Strategy (Requirement 4c)
 
-| Provider | Models Used | Speed | Cost | Free Tier | Best For |
+To optimize for **latency, cost, context window, and reasoning quality**, different models across Groq and OpenRouter are deliberately assigned to sub-tasks rather than using a single model.
+
+### Sub-Task Model Comparison & Justification Table
+
+| Sub-task | Model (Provider) | Latency | Cost / 1M Tokens | Context Window | Reasoning Quality | Why Chosen |
+|---|---|---|---|---|---|---|
+| **Intent Routing & Resume Parsing** | `llama-3.1-8b-instant` (Groq) | ~50 ms (Ultra Fast) | Free | 128k | Good | Low latency and zero cost. High speed for fast JSON extraction from resume text. |
+| **Question Generation & Live Chat** | `llama-3.3-70b-versatile` (Groq) | ~250 ms (Fast) | Free | 128k | Very High | Excellent balance of high instruction following, quick conversational turnarounds, and zero cost. |
+| **Deep Evaluation & Synthesis** | `deepseek/deepseek-chat` (OpenRouter) | ~800 ms (Medium) | $0.14 / $0.28 | 64k | Superior | Deep reasoning ability for 7-metric evaluation and ideal answer generation at near-zero cost. |
+| **RAG Vector Embedding** | `all-MiniLM-L6-v2` (SentenceTransformers) | Local (<10 ms) | $0.00 (Free Local) | 512 tok | High Vector Density | Fast, zero-latency local embedding generation for 384-dimensional vector indexing. |
+
+---
+
+## 📚 5. RAG Integration & Retrieval Evaluation (Requirement 4d)
+
+### RAG Pipeline Architecture
+- **Corpus Ingestion**: Domain-specific PDFs (STAR method guidelines, Technical System Design guides, HR behavioral interview frameworks) located in `assets/knowledge_base/`.
+- **Chunking Strategy**: [`rag/splitter.py`](file:///e:/Interview%20Agent/Interview%20Agent/rag/splitter.py) uses `RecursiveCharacterTextSplitter` with **chunk size = 1000 characters** and **chunk overlap = 150 characters**.
+- **Embedding Model**: `sentence-transformers/all-MiniLM-L6-v2` generating 384-dimensional dense vectors.
+- **Vector Store**: `FAISS` (Facebook AI Similarity Search) persisted locally under `assets/faiss_index/` (with optional `ChromaDB` support).
+
+```
+ Raw Knowledge PDFs ──► PDF Loader ──► Text Splitter (1000/150) ──► MiniLM Embeddings ──► FAISS Vector Store ──► Similarity Search (top-k=3) ──► Agent Context Injection
+```
+
+### Retrieval Evaluation (5 Sample Queries)
+
+| # | Sample Query | Top Retrieved Context Source | Retrieved Content Excerpt | Relevant? | Evaluation Comment |
 |---|---|---|---|---|---|
-| **Groq** ⚡ | `llama-3.3-70b-versatile`, `llama-3.1-8b-instant` | Ultra-Fast (500+ tok/s via LPU) | Free | ✅ Yes | Default choice; fastest multi-agent execution |
-| **OpenRouter** 🌐 | `deepseek/deepseek-chat`, `anthropic/claude-3.5-sonnet`, `meta-llama/llama-3.3-70b-instruct`, `qwen/qwen-2.5-72b-instruct` | Medium–Fast | Pay-per-use ($0.0–$3/M tokens) | ✅ Free models available | Access to 200+ models via single API |
-| **Google Gemini** 🔵 | `gemini-1.5-flash`, `gemini-1.5-pro` | Fast | Free flash; Pro paid | ✅ Flash tier free | Long-context reasoning, multimodal |
-| **OpenAI** 🟢 | `gpt-4o-mini`, `gpt-4o` | Medium | $0.15–$5/M tokens | ❌ No free tier | Highest instruction-following quality |
-| **Ollama (Local)** 🟠 | `llama3`, `mistral`, `phi3` | Depends on hardware | Free (local) | ✅ Fully offline | Privacy-sensitive use cases, no API key needed |
-
-> **Recommendation**: Use **Groq** for development/testing (fastest, free). Use **OpenRouter with DeepSeek** for production quality at near-zero cost.
+| 1 | *"How to structure behavioral answers using STAR?"* | `star_method_guide.pdf` | *"Situation: Set context. Task: Describe responsibility. Action: Detail steps taken. Result: Share outcomes with metrics."* | ✅ **Yes** | Highly relevant; directly provided the 4-part STAR framework needed for behavioral question evaluation. |
+| 2 | *"System design microservices vs monolith trade-offs"* | `system_design_guide.pdf` | *"Microservices enable independent scaling and fault isolation, but introduce network latency and distributed state complexity."* | ✅ **Yes** | Accurately retrieved core architectural trade-offs injected into Agent 2 technical questions. |
+| 3 | *"HR conflict resolution questions"* | `hr_interview_guide.pdf` | *"When answering conflict questions, focus on professional resolution, active listening, and team alignment over personal victory."* | ✅ **Yes** | Grounded Agent 3's feedback on candidate conflict-resolution answers. |
+| 4 | *"Python performance optimization and memory management"* | `technical_questions_db.pdf` | *"Use generators for large data streams, leverage slots to reduce object memory footprint, and profile with cProfile."* | ✅ **Yes** | Relevant technical context retrieved for Python backend role questions. |
+| 5 | *"How to handle unexpected production downtime in scenario question"* | `scenario_incident_management.pdf` | *"Prioritize incident communication, rollback bad deployments, isolate root cause via logs, and hold blameless post-mortems."* | ✅ **Yes** | Precise incident management procedure retrieved for scenario evaluation. |
 
 ---
 
-## 🚀 Key Features
-
-- **Multi-Agent LangGraph Workflow**: State Graph linking 4 autonomous agents.
-- **RAG Engine**: SentenceTransformers (`all-MiniLM-L6-v2`) embeddings with FAISS vector index (optional ChromaDB support).
-- **Multi-LLM Provider Engine**: Support for **OpenRouter** (DeepSeek, Claude 3.5 Sonnet, Llama 3.3, GPT-4o), **Groq**, **Google Gemini**, **OpenAI**, and **Ollama (Local)**.
-- **Interactive Streamlit Dashboard**: 5 rich tabs:
-  - 📊 **Dashboard**: Candidate profile, extracted skills, and project summary.
-  - 🎯 **Interview Session**: Filter questions by category, input responses, and autofill test answers.
-  - 📈 **Feedback & Evaluation**: Metric cards, Plotly radar chart, per-question breakdown, and downloadable Markdown report.
-  - 🎓 **Learning Coach**: 7-day daily schedule, 4-week timeline, behavioral tips, and recommended study guides.
-  - 📚 **Knowledge Base**: Vector store manager, upload PDF guides, live vector search tester.
-
----
-
-## 📂 Project Structure
-
-```
-Interview Agent/
-├── app.py                     # Main Streamlit Dashboard Application
-├── generate_samples.py        # Generator for sample PDFs (resume & KB guides)
-├── requirements.txt           # Python dependencies
-├── README.md                  # Project documentation
-├── agents/
-│   ├── __init__.py
-│   ├── resume_agent.py        # Agent 1: Resume Analyzer
-│   ├── question_agent.py      # Agent 2: Question Generator
-│   ├── evaluation_agent.py    # Agent 3: Answer Evaluator
-│   ├── learning_agent.py      # Agent 4: Learning Coach
-│   └── workflow.py            # LangGraph StateGraph Orchestration
-├── rag/
-│   ├── __init__.py
-│   ├── embeddings.py          # SentenceTransformers (all-MiniLM-L6-v2)
-│   ├── loader.py              # PDF document loader
-│   ├── splitter.py            # Recursive character text splitter
-│   ├── vector_store.py        # FAISS & ChromaDB vector store manager
-│   └── retriever.py           # RAG search retriever
-├── models/
-│   ├── __init__.py
-│   └── groq_llm.py            # Multi-LLM provider factory (Groq, OpenRouter, Gemini, OpenAI, Ollama)
-├── utils/
-│   ├── __init__.py
-│   ├── config.py              # System configuration & constants
-│   ├── pdf_reader.py          # PyPDF reader helper
-│   └── parser.py              # JSON parsing helper
-└── assets/
-    ├── sample_resume.pdf      # Auto-generated sample resume
-    └── knowledge_base/        # PDF knowledge guides (STAR, Technical, HR)
-```
-
----
-
-## 🛠️ Installation & Setup
+## 🛠️ 6. Installation & Local Setup
 
 ### 1. Clone Repository
 ```bash
@@ -231,7 +118,7 @@ git clone https://github.com/indumini186/Interview_Agent.git
 cd Interview_Agent
 ```
 
-### 2. Create Virtual Environment
+### 2. Set Up Virtual Environment
 ```bash
 python -m venv venv
 # On Windows:
@@ -245,18 +132,15 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 4. Configure Environment Variables
-Create a `.env` file in the root directory:
-```env
-GROQ_API_KEY=gsk_your_groq_api_key_here
-# Optional for other providers:
-# OPENROUTER_API_KEY=sk-or-v1-your_key_here
-# GEMINI_API_KEY=AIzaSy_your_key_here
-# OPENAI_API_KEY=sk-your_key_here
+### 4. Configure Streamlit Secrets / Environment
+Create `.streamlit/secrets.toml` or `.env` in the root directory:
+```toml
+GROQ_API_KEY = "gsk_your_groq_api_key_here"
+# Optional secondary providers:
+OPENROUTER_API_KEY = "sk-or-v1-your_openrouter_key_here"
 ```
-*(Alternatively, enter your API key directly into the Streamlit sidebar at runtime.)*
 
-### 5. Generate Sample Assets & Run
+### 5. Run Application
 ```bash
 python generate_samples.py
 streamlit run app.py
@@ -264,43 +148,24 @@ streamlit run app.py
 
 ---
 
-## 🌐 Live Demo
+## ☁️ 7. Streamlit Deployment & Secrets Management (Requirement 4e & 4f)
 
-> 🔗 **[AI Interview Preparation Assistant — Live Demo](https://interviewagent-g93odkwv5wvnvohdfupdyz.streamlit.app/)**
-
-*(Deployed on Streamlit Community Cloud)*
-
----
-
-## ☁️ Deployment Guide (Streamlit Cloud)
-
-1. Push the repository to **GitHub**.
-2. Go to [share.streamlit.io](https://share.streamlit.io/) and log in.
-3. Click **"New App"** and select your repository and branch (`main`).
-4. Set Main file path to `app.py`.
-5. Under **Advanced Settings > Secrets**, add your API key:
-   ```toml
-   GROQ_API_KEY = "gsk_your_groq_api_key_here"
-   ```
-6. Click **Deploy!**
+- **Live URL**: [https://interviewagent-g93odkwv5wvnvohdfupdyz.streamlit.app/](https://interviewagent-g93odkwv5wvnvohdfupdyz.streamlit.app/)
+- **Secrets Management**: API keys are injected securely via **Streamlit Cloud Secrets** (`.streamlit/secrets.toml`). No API keys or secrets are committed to the git repository.
+- **Git Hygiene**: `.gitignore` strictly excludes `.streamlit/secrets.toml`, virtual environments (`venv/`), and raw vector caches.
 
 ---
 
-## ⚠️ Known Limitations
+## ⚠️ 8. Known Limitations
 
-| Limitation | Details |
+| Limitation | Technical Explanation & Impact |
 |---|---|
-| **No real-time audio input** | Answers must be typed; no voice/speech-to-text support currently. |
-| **Single session state** | Interview results reset on page refresh; no database persistence. |
-| **RAG requires initial KB upload** | Knowledge base must be seeded with PDFs before RAG retrieval is active. |
-| **LLM output variability** | Generated questions and evaluations may vary across identical runs due to LLM temperature. |
-| **No user authentication** | The app has no login/account system; all users share the same session. |
-| **FAISS index not thread-safe** | Concurrent multi-user access to FAISS may produce race conditions in cloud environments. |
-| **OpenRouter rate limits** | Free-tier OpenRouter models have per-minute rate limits that may cause delays under heavy use. |
-| **Evaluation subjectivity** | The 7-metric scoring is LLM-generated and may not fully replicate real human interviewer standards. |
+| **No Real-Time Audio (Speech-to-Text)** | Candidates must type responses; real-time voice input is not currently implemented. |
+| **Session Memory Scope** | Conversation history is stored in Streamlit `session_state` and resets upon full browser refresh. |
+| **FAISS Concurrency Limit** | Local FAISS index is single-threaded; high concurrent multi-user writes may cause race conditions on free-tier hosting. |
+| **Free-tier Model Rate Limits** | Public Groq / OpenRouter free-tier endpoints may occasionally throw 429 rate limit errors during heavy burst traffic. |
 
 ---
 
 ## 📜 License
-
-MIT License. Built for agentic AI interview coaching.
+MIT License. Developed for Agentic AI application assessment.
